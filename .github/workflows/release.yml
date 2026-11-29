@@ -1,21 +1,25 @@
 name: Release
-concurrency: release-${{ github.ref }}
-
 on:
     workflow_dispatch:
-    schedule:
-        - cron: "0 0 * * 5"
-
 permissions:
-    contents: write
-    issues: write
-    pull-requests: write
     id-token: write
-
+    contents: write
 jobs:
     release:
-        uses: Forsakringskassan/.github/.github/workflows/npm-release.yaml@1c8b290ebd7bd260f75ccca9841cf9372221e231 # main
-        with:
-            app-id: ${{ vars.RELEASE_APP_ID }}
-        secrets:
-            app-key: ${{ secrets.RELEASE_APP_KEY }}
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              with:
+                  node-version: "22.x"
+                  registry-url: "https://registry.npmjs.org"
+            - run: npm ci
+            - run: npm run build
+            - name: Release
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  npm install -g npm@latest
+                  npm config set access public
+                  npm install --no-save "@forsakringskassan/semantic-release-config"
+                  npm exec semantic-release
