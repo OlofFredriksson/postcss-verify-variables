@@ -47,6 +47,35 @@ describe("verifyVars", () => {
         });
     });
 
+    it("places a custom banner above the undefined-variable error", async () => {
+        await expect(
+            processCss(".component { color: var(--missing); }", {
+                errorBanner: "Custom heading\nAdditional context",
+            }),
+        ).rejects.toMatchObject({
+            reason: [
+                "Custom heading",
+                "Additional context",
+                'CSS variable "--missing" referenced in "color" could not be verified.',
+                'It is not declared in the processed CSS or "global" and is not listed in "ignore".',
+                "Declare the variable in the processed CSS.",
+                'If it is defined elsewhere, provide its CSS via "global" or add its name to "ignore".',
+            ].join("\n"),
+            line: 1,
+            column: 25,
+        });
+    });
+
+    it("does not add a blank line for an empty banner", async () => {
+        await expect(
+            processCss(".component { color: var(--missing); }", {
+                errorBanner: "",
+            }),
+        ).rejects.toMatchObject({
+            reason: expect.stringMatching(/^CSS variable "--missing"/),
+        });
+    });
+
     it("allows undefined variables listed in ignore", async () => {
         const result = await processCss(
             ".component { color: var(--external); }",

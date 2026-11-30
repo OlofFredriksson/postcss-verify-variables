@@ -85,3 +85,15 @@ verifyVars({
 ```
 
 `global` is optional and defaults to an empty string. It must contain valid CSS. Its custom property declarations count as defined, but text in comments or strings does not. References inside `global` itself are not checked.
+
+## Custom error banner
+
+Use `errorBanner` to display custom text above an undefined-variable error:
+
+```js
+verifyVars({
+    errorBanner: "Check the project's shared CSS variables.",
+});
+```
+
+`errorBanner` is an optional string. If omitted or empty, the error is unchanged.

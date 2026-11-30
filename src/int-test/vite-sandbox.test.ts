@@ -5,10 +5,12 @@ import {
     cp,
     mkdir,
     mkdtemp,
+    readFile,
     readdir,
     rm,
     stat,
     symlink,
+    writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -100,8 +102,11 @@ async function stopSandbox(): Promise<void> {
     }
 }
 
-async function appendCss(css: string): Promise<void> {
-    await appendFile(join(sandboxRoot, "src/style.css"), `\n${css}\n`);
+async function appendInvalidCss(): Promise<void> {
+    await appendFile(
+        join(sandboxRoot, "src/style.css"),
+        "\nmain { color: var(--undefined-for-overlay); }\n",
+    );
 }
 
 beforeEach(createSandbox, setupTimeout);
@@ -124,9 +129,7 @@ describe("with valid CSS", () => {
 });
 
 describe("with an undefined CSS variable", () => {
-    beforeEach(() =>
-        appendCss("main { color: var(--undefined-for-overlay); }"),
-    );
+    beforeEach(appendInvalidCss);
     beforeEach(startSandbox, setupTimeout);
 
     test(
@@ -142,6 +145,41 @@ describe("with an undefined CSS variable", () => {
             );
             expect(message).toContain('CSS variable "--undefined-for-overlay"');
             expect(message).toContain("verify-variables:development");
+        },
+        setupTimeout,
+    );
+});
+
+describe("with a custom error banner", () => {
+    beforeEach(async () => {
+        await appendInvalidCss();
+        const configPath = join(sandboxRoot, "vite.config.js");
+        const config = await readFile(configPath, "utf8");
+        expect(config).toContain("verifyVarsVite()");
+        await writeFile(
+            configPath,
+            config.replace(
+                "verifyVarsVite()",
+                'verifyVarsVite({ errorBanner: "Custom variable error" })',
+            ),
+        );
+    });
+    beforeEach(startSandbox, setupTimeout);
+
+    test(
+        "Vite displays the banner above the variable error in its overlay",
+        async () => {
+            const overlay = await page.waitForSelector("vite-error-overlay", {
+                visible: true,
+                timeout: pageTimeout,
+            });
+            expect(overlay).not.toBeNull();
+            const message = await overlay?.evaluate(
+                (element) => element.shadowRoot?.textContent,
+            );
+            expect(message).toContain(
+                'Custom variable error\nCSS variable "--undefined-for-overlay"',
+            );
         },
         setupTimeout,
     );
