@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [1.1.0](https://github.com/OlofFredriksson/postcss-verify-variables/compare/v1.0.0...v1.1.0) (2026-11-30)
+
+### Features
+
+* error banner ([87589db](https://github.com/OlofFredriksson/postcss-verify-variables/commit/87589db24831c65a5417c391d34e3115ab76f3d7))
+
 ## 1.0.0 (2026-11-29)
 
 ### Features
