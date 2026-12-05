@@ -517,12 +517,14 @@ async function rewriteEntry(
     server: DevServer,
     root: string,
     entry: string,
-    expected: string,
+    isUpdated: (code: string) => boolean,
 ): Promise<void> {
     await writeFile(join(root, "entry.js"), entry);
+    // The file watcher invalidates the module asynchronously, so keep requesting
+    // it until the new version is served instead of the cached old one.
     await waitFor(async () => {
         const result = await server.transformRequest("/entry.js");
-        expect(result?.code).toContain(expected);
+        expect(isUpdated(result?.code ?? "")).toBe(true);
     });
 }
 
@@ -541,7 +543,7 @@ test("Vite stops counting variables from a stylesheet that is no longer imported
             server,
             root,
             'import "./invalid.css";\n',
-            "invalid.css",
+            (code) => !code.includes("theme.css"),
         );
 
         await waitForWarning(warn);
@@ -557,7 +559,9 @@ test("Vite keeps counting imported stylesheets when another module changes", asy
         const entry = 'import "./theme.css";\nimport "./invalid.css";\n';
         await loadImportedStyles(server, root, entry);
 
-        await rewriteEntry(server, root, `${entry}// changed\n`, "changed");
+        await rewriteEntry(server, root, `${entry}// changed\n`, (code) =>
+            code.includes("changed"),
+        );
         await waitForDevCheck();
 
         expect(warn).not.toHaveBeenCalled();
