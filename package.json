@@ -59,6 +59,9 @@
   "release": {
     "extends": "@forsakringskassan/semantic-release-config"
   },
+  "dependencies": {
+    "postcss-value-parser": "4.2.0"
+  },
   "devDependencies": {
     "@forsakringskassan/commitlint-config": "4.2.8",
     "@forsakringskassan/eslint-config": "15.14.7",

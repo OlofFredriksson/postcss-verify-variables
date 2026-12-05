@@ -58,7 +58,7 @@ This is a presence check, not a cascade or scope analysis. A declaration counts 
 
 References in fallbacks are checked too. For example, `var(--primary, var(--fallback))` requires both variables to be declared or ignored, even if `--primary` is declared.
 
-References are detected with a regular expression, not a CSS value parser. It recognizes ASCII letters, digits, underscores, and hyphens in names; escaped or non-ASCII names may be missed or matched only partially. Text resembling a reference inside a string may also be checked.
+References are detected by parsing declaration values with [postcss-value-parser](https://github.com/TrySound/postcss-value-parser). Whitespace, comments, escaped and non-ASCII names are handled. Text inside quoted strings and unquoted `url()` contents is not checked. Names are compared exactly, including case and escape sequences as written, so `--\31 23` only matches a declaration written the same way.
 
 To check variables across files, place this plugin after plugins that import or combine CSS into the same PostCSS root.
 

@@ -142,4 +142,182 @@ describe("verifyVars", () => {
             ),
         ).rejects.toThrow("--fallback");
     });
+
+    it("requires the variable itself even when the fallback is a plain value", async () => {
+        await expect(
+            processCss(".component { padding: var(--missing, 10px); }"),
+        ).rejects.toThrow("--missing");
+    });
+
+    it("checks variables nested in deeper fallbacks", async () => {
+        await expect(
+            processCss(
+                ":root { --a: 1; } .component { color: var(--a, var(--b, var(--c))); }",
+            ),
+        ).rejects.toThrow("--b");
+    });
+
+    it("checks variables used inside other functions", async () => {
+        await expect(
+            processCss(".component { width: calc(var(--missing) * 2); }"),
+        ).rejects.toThrow("--missing");
+
+        const result = await processCss(
+            ":root { --gap: 4px; } .component { width: calc(var(--gap) * 2); }",
+        );
+
+        expect(result.css).toContain("calc(var(--gap) * 2)");
+    });
+
+    it("checks every reference in a declaration value", async () => {
+        await expect(
+            processCss(
+                ":root { --a: 1px; } .component { margin: var(--a) var(--b); }",
+            ),
+        ).rejects.toThrow("--b");
+    });
+
+    it("checks variables used in other custom property values", async () => {
+        await expect(
+            processCss(":root { --a: var(--missing); }"),
+        ).rejects.toThrow("--missing");
+
+        const result = await processCss(":root { --a: 1px; --b: var(--a); }");
+
+        expect(result.css).toBe(":root { --a: 1px; --b: var(--a); }");
+    });
+
+    it.each([
+        ["whitespace", "var(   --missing   )"],
+        ["newlines", "var(\n    --missing\n)"],
+        ["a leading comment", "var(/* note */ --missing)"],
+        ["a trailing comment", "var(--missing /* note */)"],
+        ["a fallback after whitespace", "var( --missing , red )"],
+    ])("detects a reference with %s", async (_name, value) => {
+        await expect(
+            processCss(`.component { color: ${value}; }`),
+        ).rejects.toThrow('CSS variable "--missing"');
+    });
+
+    it.each([
+        "var( --defined )",
+        "var(\n--defined\n)",
+        "var(/* c */ --defined)",
+    ])("resolves a defined variable written as %j", async (value) => {
+        const css = `:root { --defined: red; } .component { color: ${value}; }`;
+
+        const result = await processCss(css);
+
+        expect(result.css).toBe(css);
+    });
+
+    it.each([
+        '"var(--missing)"',
+        "'var(--missing)'",
+        '"before var(--missing) after"',
+    ])("does not check text inside the string %s", async (value) => {
+        const css = `.component { content: ${value}; }`;
+
+        const result = await processCss(css);
+
+        expect(result.css).toBe(css);
+    });
+
+    it("still checks a reference next to a string", async () => {
+        await expect(
+            processCss('.component { content: "text" var(--missing); }'),
+        ).rejects.toThrow("--missing");
+    });
+
+    it("does not check unquoted url() contents", async () => {
+        const css = ".component { background: url(var(--missing)); }";
+
+        const result = await processCss(css);
+
+        expect(result.css).toBe(css);
+    });
+
+    it("does not treat functions that merely end in var as var()", async () => {
+        const css = ".component { color: not-var(--missing); }";
+
+        const result = await processCss(css);
+
+        expect(result.css).toBe(css);
+    });
+
+    it("ignores var() with a name that is not a custom property", async () => {
+        const css = ".component { color: var(missing); }";
+
+        const result = await processCss(css);
+
+        expect(result.css).toBe(css);
+    });
+
+    it("matches variable names case-sensitively", async () => {
+        await expect(
+            processCss(
+                ":root { --Color: red; } .component { color: var(--color); }",
+            ),
+        ).rejects.toThrow('"--color"');
+    });
+
+    it("does not treat a longer or shorter declared name as a match", async () => {
+        await expect(
+            processCss(
+                ":root { --color-primary: red; } .component { color: var(--color); }",
+            ),
+        ).rejects.toThrow('"--color"');
+        await expect(
+            processCss(
+                ":root { --color: red; } .component { color: var(--color-primary); }",
+            ),
+        ).rejects.toThrow('"--color-primary"');
+    });
+
+    it("supports underscores and digits in variable names", async () => {
+        const css =
+            ":root { --space_2x: 8px; } .component { margin: var(--space_2x); }";
+
+        const result = await processCss(css);
+
+        expect(result.css).toBe(css);
+    });
+
+    it("supports non-ASCII variable names", async () => {
+        const css = ":root { --färg: red; } .component { color: var(--färg); }";
+
+        const result = await processCss(css);
+
+        expect(result.css).toBe(css);
+        await expect(
+            processCss(".component { color: var(--färg); }"),
+        ).rejects.toThrow('"--färg"');
+    });
+
+    it("supports escaped variable names", async () => {
+        const css =
+            ":root { --\\31 23: red; } .component { color: var(--\\31 23); }";
+
+        const result = await processCss(css);
+
+        expect(result.css).toBe(css);
+        await expect(
+            processCss(".component { color: var(--\\31 23); }"),
+        ).rejects.toThrow("--\\31 23");
+    });
+
+    it("allows an ignored variable nested in a fallback", async () => {
+        const result = await processCss(
+            ".component { color: var(--a, var(--b)); }",
+            { ignore: ["--a", "--b"] },
+        );
+
+        expect(result.css).toBe(".component { color: var(--a, var(--b)); }");
+    });
+
+    it("reports the position of the undefined variable", async () => {
+        await expect(
+            processCss(".component {\n    color: var(--missing);\n}"),
+        ).rejects.toMatchObject({ line: 2, column: 16 });
+    });
 });

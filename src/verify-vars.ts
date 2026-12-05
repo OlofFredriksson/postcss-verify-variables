@@ -1,4 +1,5 @@
 import { type Plugin, type Root, parse } from "postcss";
+import valueParser from "postcss-value-parser";
 
 export const VERIFY_VARS_PLUGIN_NAME = "postcss-verify-variables-vars";
 
@@ -38,6 +39,31 @@ function collectDefinedVars(root: Root, definedVars: Set<string>): void {
     });
 }
 
+/**
+ * Find the custom properties referenced by `var()` in a declaration value,
+ * including references nested in fallbacks and other functions. Strings and
+ * unquoted `url()` contents are not searched.
+ */
+function findReferencedVars(value: string): string[] {
+    const names: string[] = [];
+    valueParser(value).walk((node) => {
+        if (node.type !== "function" || node.value.toLowerCase() !== "var") {
+            return;
+        }
+
+        const divider = node.nodes.findIndex((child) => child.type === "div");
+        const argument =
+            divider === -1 ? node.nodes : node.nodes.slice(0, divider);
+        const name = valueParser
+            .stringify(argument.filter((child) => child.type !== "comment"))
+            .trim();
+        if (name.startsWith("--")) {
+            names.push(name);
+        }
+    });
+    return names;
+}
+
 function verifyVars(opts: VerifyOptions = {}): Plugin {
     const ignore = new Set(opts.ignore || []);
     const globalDefinedVars = new Set<string>();
@@ -59,10 +85,7 @@ function verifyVars(opts: VerifyOptions = {}): Plugin {
                     return;
                 }
 
-                const matches = decl.value.matchAll(/var\(\s*(--[\w-]+)/gi);
-                for (const match of matches) {
-                    const varName = match[1];
-
+                for (const varName of findReferencedVars(decl.value)) {
                     if (!definedVars.has(varName) && !ignore.has(varName)) {
                         throw decl.error(
                             [
