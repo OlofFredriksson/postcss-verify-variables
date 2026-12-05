@@ -98,6 +98,22 @@ describe("verifyVars", () => {
         expect(result.css).toBe(".component { color: var(--global-color); }");
     });
 
+    it("allows variables matching an ignore regular expression", async () => {
+        const result = await processCss(
+            ".component { color: var(--fkds-color); background: var(--fkds-surface); }",
+            { ignore: [/^--fkds-/g] },
+        );
+
+        expect(result.css).toBe(
+            ".component { color: var(--fkds-color); background: var(--fkds-surface); }",
+        );
+        await expect(
+            processCss(".component { color: var(--other-color); }", {
+                ignore: [/^--fkds-/g],
+            }),
+        ).rejects.toThrow("--other-color");
+    });
+
     it("does not check undefined variable references in global CSS", async () => {
         const result = await processCss(".component { color: red; }", {
             global: ":root { color: var(--missing); }",

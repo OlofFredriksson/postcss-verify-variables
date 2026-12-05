@@ -72,7 +72,15 @@ verifyVars({
 })
 ```
 
-`ignore` is optional and defaults to an empty list.
+`ignore` also accepts regular expressions in the list. For example, to allow any variable whose name starts with `--fkds-`:
+
+```js
+verifyVars({
+    ignore: [/^--fkds-/],
+});
+```
+
+Regular expressions are tested against the full variable name, including the `--` prefix. `ignore` is optional and defaults to an empty list.
 
 ## Global compiled CSS
 

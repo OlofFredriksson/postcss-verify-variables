@@ -13,7 +13,7 @@ export interface VerifyOptions {
      *
      * @defaultValue `[]`
      */
-    ignore?: string[];
+    ignore?: Array<string | RegExp>;
 
     /**
      * Already compiled global CSS containing variables that are provided at the
@@ -65,7 +65,14 @@ function findReferencedVars(value: string): string[] {
 }
 
 function verifyVars(opts: VerifyOptions = {}): Plugin {
-    const ignore = new Set(opts.ignore || []);
+    const ignoredNames = new Set(
+        (opts.ignore || []).filter(
+            (entry): entry is string => typeof entry === "string",
+        ),
+    );
+    const ignorePatterns = (opts.ignore || [])
+        .filter((entry): entry is RegExp => entry instanceof RegExp)
+        .map((pattern) => new RegExp(pattern.source, pattern.flags));
     const globalDefinedVars = new Set<string>();
     if (opts.global !== undefined) {
         collectDefinedVars(
@@ -86,7 +93,13 @@ function verifyVars(opts: VerifyOptions = {}): Plugin {
                 }
 
                 for (const varName of findReferencedVars(decl.value)) {
-                    if (!definedVars.has(varName) && !ignore.has(varName)) {
+                    const isIgnored =
+                        ignoredNames.has(varName) ||
+                        ignorePatterns.some((pattern) => {
+                            pattern.lastIndex = 0;
+                            return pattern.test(varName);
+                        });
+                    if (!definedVars.has(varName) && !isIgnored) {
                         throw decl.error(
                             [
                                 ...(opts.errorBanner ? [opts.errorBanner] : []),
