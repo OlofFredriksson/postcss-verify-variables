@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## [1.2.0](https://github.com/OlofFredriksson/postcss-verify-variables/compare/v1.1.0...v1.2.0) (2026-12-05)
+
+### Features
+
+* **deps:** update [@fkui](https://github.com/fkui) packages to v7 ([5a091c1](https://github.com/OlofFredriksson/postcss-verify-variables/commit/5a091c10bc10e5f12aeaac4343093737c44100b8))
+* support regex in ignored variables ([27447e2](https://github.com/OlofFredriksson/postcss-verify-variables/commit/27447e25c7ef26cbdb1356842ccda3b3b222af2c))
+
+### Bug Fixes
+
+* **deps:** update [@fkui](https://github.com/fkui) packages to v6.66.1 ([7dacad5](https://github.com/OlofFredriksson/postcss-verify-variables/commit/7dacad50c3853c65c7d6fcd3f28f5430f8c9ce38))
+* export VerifyOptions type ([653130b](https://github.com/OlofFredriksson/postcss-verify-variables/commit/653130b925d90d6825869e2dcfdaf512dbac546a))
+* parse var() references with postcss-value-parser ([61681ab](https://github.com/OlofFredriksson/postcss-verify-variables/commit/61681abaa494bb01bcb4d06f24ec66eeb7ea6ea4))
+* verify Vue SFC and inline HTML styles in development ([cfcf696](https://github.com/OlofFredriksson/postcss-verify-variables/commit/cfcf696cd4c98933e0c550f6a4873ff61a70d021))
+* **vite:** stop counting stylesheets that are no longer imported ([72802e2](https://github.com/OlofFredriksson/postcss-verify-variables/commit/72802e2ded63b729cff8b11fb971503aa3dac76d))
+
 ## [1.1.0](https://github.com/OlofFredriksson/postcss-verify-variables/compare/v1.0.0...v1.1.0) (2026-11-30)
 
 ### Features
