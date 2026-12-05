@@ -519,9 +519,11 @@ async function rewriteEntry(
     entry: string,
     isUpdated: (code: string) => boolean,
 ): Promise<void> {
-    await writeFile(join(root, "entry.js"), entry);
-    // The file watcher invalidates the module asynchronously, so keep requesting
-    // it until the new version is served instead of the cached old one.
+    const file = join(root, "entry.js");
+    await writeFile(file, entry);
+    // Invalidate explicitly. A file written right after it was created is not
+    // reliably reported as changed by the file watcher, notably on Windows.
+    server.environments.client.moduleGraph.onFileChange(normalizePath(file));
     await waitFor(async () => {
         const result = await server.transformRequest("/entry.js");
         expect(isUpdated(result?.code ?? "")).toBe(true);
