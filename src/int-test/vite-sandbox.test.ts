@@ -109,6 +109,38 @@ async function appendInvalidCss(): Promise<void> {
     );
 }
 
+async function appendSfcStyle(
+    css: string,
+    attributes: string = "",
+): Promise<void> {
+    await appendFile(
+        join(sandboxRoot, "src/app.vue"),
+        `\n<style${attributes}>\n${css}\n</style>\n`,
+    );
+}
+
+async function addHtmlStyle(css: string): Promise<void> {
+    const file = join(sandboxRoot, "index.html");
+    const html = await readFile(file, "utf8");
+    expect(html).toContain("</head>");
+    await writeFile(
+        file,
+        html.replace("</head>", () => `<style>\n${css}\n</style>\n</head>`),
+    );
+}
+
+async function appendGlobalCss(css: string): Promise<void> {
+    await appendFile(join(sandboxRoot, "src/style.css"), `\n${css}\n`);
+}
+
+async function overlayMessage(): Promise<string | null | undefined> {
+    const overlay = await page.waitForSelector("vite-error-overlay", {
+        visible: true,
+        timeout: pageTimeout,
+    });
+    return overlay?.evaluate((element) => element.shadowRoot?.textContent);
+}
+
 beforeEach(createSandbox, setupTimeout);
 
 afterEach(stopSandbox, setupTimeout);
@@ -180,6 +212,80 @@ describe("with a custom error banner", () => {
             expect(message).toContain(
                 'Custom variable error\nCSS variable "--undefined-for-overlay"',
             );
+        },
+        setupTimeout,
+    );
+});
+
+describe.each([
+    ["a Vue SFC style block", ""],
+    ["a scoped Vue SFC style block", " scoped"],
+    ["a Vue SFC style block compiled from Sass", ' lang="scss"'],
+])("with an undefined CSS variable in %s", (_name, attributes) => {
+    beforeEach(() =>
+        appendSfcStyle("main { color: var(--undefined-in-sfc); }", attributes),
+    );
+    beforeEach(startSandbox, setupTimeout);
+
+    test(
+        "Vite displays the variable error in its overlay",
+        async () => {
+            expect(await overlayMessage()).toContain(
+                'CSS variable "--undefined-in-sfc"',
+            );
+        },
+        setupTimeout,
+    );
+});
+
+describe("with an undefined CSS variable in an inline HTML style", () => {
+    beforeEach(() => addHtmlStyle("main { color: var(--undefined-in-html); }"));
+    beforeEach(startSandbox, setupTimeout);
+
+    test(
+        "Vite displays the variable error in its overlay",
+        async () => {
+            expect(await overlayMessage()).toContain(
+                'CSS variable "--undefined-in-html"',
+            );
+        },
+        setupTimeout,
+    );
+});
+
+describe("with a CSS variable declared in a Vue SFC style block", () => {
+    beforeEach(async () => {
+        await appendSfcStyle(":root { --declared-in-sfc: red; }");
+        await appendGlobalCss("main { color: var(--declared-in-sfc); }");
+    });
+    beforeEach(startSandbox, setupTimeout);
+
+    test(
+        "Vite counts the declaration and shows no error",
+        async () => {
+            expect(
+                await page.waitForSelector("button", { timeout: pageTimeout }),
+            ).not.toBeNull();
+            expect(await page.$("vite-error-overlay")).toBeNull();
+        },
+        setupTimeout,
+    );
+});
+
+describe("with a CSS variable declared in an inline HTML style", () => {
+    beforeEach(async () => {
+        await addHtmlStyle(":root { --declared-in-html: red; }");
+        await appendGlobalCss("main { color: var(--declared-in-html); }");
+    });
+    beforeEach(startSandbox, setupTimeout);
+
+    test(
+        "Vite counts the declaration and shows no error",
+        async () => {
+            expect(
+                await page.waitForSelector("button", { timeout: pageTimeout }),
+            ).not.toBeNull();
+            expect(await page.$("vite-error-overlay")).toBeNull();
         },
         setupTimeout,
     );

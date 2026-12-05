@@ -9,27 +9,70 @@ const PREPROCESSED_FILE = /\.(?:sass|scss|less|styl|stylus)$/i;
 const NON_CSS_QUERY = /[?&](?:worker|sharedworker|raw|url)\b/;
 const VERIFICATION_DELAY_MS = 75;
 
+/**
+ * Get the key identifying the stylesheet behind a module id, or `undefined`
+ * when the module is not a stylesheet. Stylesheets embedded in another file,
+ * such as Vue SFC style blocks and inline HTML styles, get one key per block
+ * in the form `<file>?<kind>&index=<n>`.
+ */
+function getStyleKey(id: string): string | undefined {
+    if (NON_CSS_QUERY.test(id)) {
+        return undefined;
+    }
+
+    const queryStart = id.indexOf("?");
+    const file = normalizePath(
+        queryStart === -1 ? id : id.slice(0, queryStart),
+    );
+    if (STYLE_FILE.test(file)) {
+        return file;
+    }
+    if (queryStart === -1 || !STYLE_FILE.test(id)) {
+        return undefined;
+    }
+
+    const params = new URLSearchParams(id.slice(queryStart + 1));
+    const index = /[?&]index=(\d+)/.exec(id)?.[1];
+    if (index === undefined) {
+        return undefined;
+    }
+    if (params.get("type") === "style" && params.has("vue")) {
+        return `${file}?vue&index=${index}`;
+    }
+    if (params.has("html-proxy")) {
+        return `${file}?html-proxy&index=${index}`;
+    }
+    return undefined;
+}
+
+function isRemovedBy(key: string, removed: string): boolean {
+    return key === removed || key.startsWith(`${removed}?`);
+}
+
 function toError(error: unknown): Error {
     return error instanceof Error ? error : new Error(String(error));
 }
 
 function createErrorPayload(error: Error): ErrorPayload {
     const syntaxError = error instanceof CssSyntaxError ? error : undefined;
+    // Embedded stylesheets are keyed as `<file>?<kind>&index=<n>`.
+    const [file, embedded] = syntaxError?.file?.split("?", 2) ?? [];
     const location: ErrorPayload["err"]["loc"] =
-        syntaxError?.file !== undefined && syntaxError.line !== undefined
+        file !== undefined && syntaxError?.line !== undefined
             ? {
-                  file: syntaxError.file,
+                  file,
                   line: syntaxError.line,
                   column: syntaxError.column ?? 1,
               }
             : undefined;
-    const preprocessed =
-        location?.file !== undefined && PREPROCESSED_FILE.test(location.file);
+    const processed =
+        embedded !== undefined ||
+        (file !== undefined && PREPROCESSED_FILE.test(file));
 
     let message = error.message;
     if (syntaxError && location) {
         const position = `${location.line}:${location.column}`;
-        const source = preprocessed
+        const source = processed
             ? `${location.file} (processed CSS:${position})`
             : `${location.file}:${position}`;
         message = `${source}: ${syntaxError.reason}`;
@@ -42,7 +85,7 @@ function createErrorPayload(error: Error): ErrorPayload {
             stack: "",
             plugin: "verify-variables:development",
             id: location?.file,
-            loc: preprocessed ? undefined : location,
+            loc: processed ? undefined : location,
         },
     };
 }
@@ -156,7 +199,7 @@ export function verifyDevelopment(options: VerifyOptions): Plugin {
 
             server.watcher.on("unlink", (file) => {
                 const normalized = normalizePath(file);
-                current.remove((id) => id === normalized);
+                current.remove((id) => isRemovedBy(id, normalized));
             });
             server.watcher.on("unlinkDir", (directory) => {
                 const normalized = normalizePath(directory);
@@ -168,11 +211,10 @@ export function verifyDevelopment(options: VerifyOptions): Plugin {
             });
         },
         transform(code, id) {
-            const cssId = normalizePath(id.split("?", 1)[0]);
-            if (!STYLE_FILE.test(cssId) || NON_CSS_QUERY.test(id)) {
-                return;
+            const key = getStyleKey(id);
+            if (key !== undefined) {
+                verifier?.update(key, code);
             }
-            verifier?.update(cssId, code);
         },
     };
 }
