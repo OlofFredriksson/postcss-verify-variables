@@ -106,12 +106,22 @@ async function withDevServer(
     }
 }
 
+const WAIT_TIMEOUT_MS = 5000;
+
+// Must be well above the 75 ms verification delay of the development plugin,
+// also on slow CI machines, as it is used to assert that nothing is reported.
+const DEV_CHECK_DELAY_MS = 300;
+
+async function waitFor(callback: () => unknown): Promise<void> {
+    await vi.waitFor(callback, { timeout: WAIT_TIMEOUT_MS, interval: 10 });
+}
+
 async function waitForDevCheck(): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, DEV_CHECK_DELAY_MS));
 }
 
 async function waitForWarning(warn: DevContext["warn"]): Promise<void> {
-    await vi.waitFor(() => expect(warn).toHaveBeenCalled(), { interval: 10 });
+    await waitFor(() => expect(warn).toHaveBeenCalled());
 }
 
 async function loadVariable(
@@ -168,7 +178,7 @@ async function expectCleanClientConnect(
     unexpected: unknown,
 ): Promise<void> {
     const client = await connect();
-    await vi.waitFor(() => {
+    await waitFor(() => {
         expect(client.messages).toContainEqual({ type: "connected" });
     });
     await waitForDevCheck();
@@ -363,21 +373,18 @@ test("Vite rechecks compiled Sass after an imported partial changes", async () =
         expect(warn).not.toHaveBeenCalled();
 
         await writeFile(partial, ".example { color: var(--changed); }\n");
-        await vi.waitFor(async () => {
+        await waitFor(async () => {
             const result = await server.transformRequest("/entry.scss");
             expect(result?.code).toContain("var(--changed)");
         });
-        await vi.waitFor(
-            () => {
-                expect(warn).toHaveBeenCalledWith(
-                    expect.stringContaining('CSS variable "--changed"'),
-                );
-            },
-            { interval: 10 },
-        );
+        await waitFor(() => {
+            expect(warn).toHaveBeenCalledWith(
+                expect.stringContaining('CSS variable "--changed"'),
+            );
+        });
 
         await writeFile(partial, ".example { color: red; }\n");
-        await vi.waitFor(async () => {
+        await waitFor(async () => {
             const result = await server.transformRequest("/entry.scss");
             expect(result?.code).not.toContain("var(--changed)");
         });
@@ -431,7 +438,7 @@ test("Vite replays active CSS errors to reconnecting clients until fixed", async
         const initial = await connect();
         await server.transformRequest("/invalid.css");
         await waitForWarning(warn);
-        await vi.waitFor(() => {
+        await waitFor(() => {
             expect(initial.messages).toContainEqual(
                 expect.objectContaining({ type: "error" }),
             );
@@ -444,7 +451,7 @@ test("Vite replays active CSS errors to reconnecting clients until fixed", async
             id: normalizePath(join(root, "invalid.css")),
         });
         const payload = expect.objectContaining({ type: "error", err: error });
-        await vi.waitFor(() => {
+        await waitFor(() => {
             expect(reconnected.messages).toContainEqual(payload);
         });
         reconnected.socket.close();
