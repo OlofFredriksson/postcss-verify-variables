@@ -54,7 +54,6 @@ function verifyVars(opts: VerifyOptions = {}): Plugin {
             const definedVars = new Set(globalDefinedVars);
             collectDefinedVars(root, definedVars);
 
-            // Steg 2: Kontrollera alla var(--namn)
             root.walkDecls((decl) => {
                 if (!decl.value.toLowerCase().includes("var(")) {
                     return;
