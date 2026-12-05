@@ -7,6 +7,19 @@ import type { StyleSource } from "./style-source.ts";
 
 const VERIFICATION_DELAY_MS = 75;
 
+interface LoadedStyle {
+    id: string;
+    file: string;
+    code: string;
+
+    /**
+     * Whether another module has imported the stylesheet. A stylesheet that
+     * was imported and later has no importers is no longer part of the app,
+     * while one loaded directly, such as with a `<link>`, never has any.
+     */
+    imported: boolean;
+}
+
 /**
  * Keeps the CSS of all stylesheets loaded by the dev server and verifies them
  * together whenever one changes. Errors are logged and shown in the browser
@@ -15,8 +28,9 @@ const VERIFICATION_DELAY_MS = 75;
 export class StyleVerifier {
     readonly #server: ViteDevServer;
     readonly #processor: Processor;
-    readonly #styles = new Map<string, { file: string; code: string }>();
+    readonly #styles = new Map<string, LoadedStyle>();
     #timer: ReturnType<typeof setTimeout> | undefined;
+    #changed = false;
     #activeError: ErrorPayload | undefined;
 
     public constructor(server: ViteDevServer, processor: Processor) {
@@ -32,10 +46,18 @@ export class StyleVerifier {
     }
 
     public update(source: StyleSource, code: string): void {
-        if (this.#styles.get(source.key)?.code === code) {
+        const previous = this.#styles.get(source.key);
+        this.#styles.set(source.key, {
+            id: source.id,
+            file: source.file,
+            code,
+            imported: previous?.imported || this.#isImported(source.id),
+        });
+        if (previous?.code === code) {
             return;
         }
-        this.#styles.set(source.key, { file: source.file, code });
+
+        this.#changed = true;
         this.#schedule();
     }
 
@@ -43,21 +65,57 @@ export class StyleVerifier {
      * Forget the stylesheets of all files matching the predicate.
      */
     public removeFiles(matches: (file: string) => boolean): void {
-        let removed = false;
         for (const [key, { file }] of this.#styles) {
             if (!matches(file)) {
                 continue;
             }
+
             this.#styles.delete(key);
-            removed = true;
+            this.#changed = true;
         }
-        if (removed) {
+        if (this.#changed) {
+            this.#schedule();
+        }
+    }
+
+    /**
+     * Called when any other module is transformed. Vite does not report modules
+     * that stop being imported, such as after removing an import or a style
+     * block, so look for them once the module graph has settled.
+     */
+    public checkImports(): void {
+        if (this.#styles.values().some(({ imported }) => imported)) {
             this.#schedule();
         }
     }
 
     public dispose(): void {
         clearTimeout(this.#timer);
+    }
+
+    #isImported(id: string): boolean {
+        const module =
+            this.#server.environments.client.moduleGraph.getModuleById(id);
+        return module !== undefined && module.importers.size > 0;
+    }
+
+    // Only stylesheets that were imported can lose their importers, and a
+    // module unknown to the graph is kept.
+    #isNoLongerImported({ id, imported }: LoadedStyle): boolean {
+        const module =
+            this.#server.environments.client.moduleGraph.getModuleById(id);
+        return imported && module?.importers.size === 0;
+    }
+
+    #removeUnimported(): void {
+        for (const [key, style] of this.#styles) {
+            if (!this.#isNoLongerImported(style)) {
+                continue;
+            }
+
+            this.#styles.delete(key);
+            this.#changed = true;
+        }
     }
 
     #schedule(): void {
@@ -69,6 +127,12 @@ export class StyleVerifier {
 
     async #verify(): Promise<void> {
         this.#timer = undefined;
+        this.#removeUnimported();
+        if (!this.#changed) {
+            return;
+        }
+        this.#changed = false;
+
         if (this.#styles.size === 0) {
             this.#clearError();
             return;

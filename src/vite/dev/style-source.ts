@@ -8,6 +8,11 @@ const NON_CSS_QUERY = /[?&](?:worker|sharedworker|raw|url)\b/;
  */
 export interface StyleSource {
     /**
+     * The Vite module id of the stylesheet.
+     */
+    id: string;
+
+    /**
      * Identifies one stylesheet. A file with several embedded style blocks has
      * one key per block.
      */
@@ -53,7 +58,7 @@ export function getStyleSource(id: string): StyleSource | undefined {
         queryStart === -1 ? id : id.slice(0, queryStart),
     );
     if (isStyleFile(file)) {
-        return { key: file, file };
+        return { id, key: file, file };
     }
     if (queryStart === -1 || !isStyleFile(id)) {
         return undefined;
@@ -65,5 +70,5 @@ export function getStyleSource(id: string): StyleSource | undefined {
     if (kind === undefined || index === undefined) {
         return undefined;
     }
-    return { key: `${file}?${kind}&index=${index}`, file };
+    return { id, key: `${file}?${kind}&index=${index}`, file };
 }

@@ -272,6 +272,35 @@ describe("with a CSS variable declared in a Vue SFC style block", () => {
     );
 });
 
+describe("with an undefined CSS variable declared in a Vue SFC style block that is then removed", () => {
+    beforeEach(() =>
+        appendSfcStyle("main { color: var(--undefined-in-sfc); }"),
+    );
+    beforeEach(startSandbox, setupTimeout);
+
+    test(
+        "Vite clears the variable error from its overlay",
+        async () => {
+            expect(await overlayMessage()).toContain(
+                'CSS variable "--undefined-in-sfc"',
+            );
+
+            const file = join(sandboxRoot, "src/app.vue");
+            const content = await readFile(file, "utf8");
+            await writeFile(
+                file,
+                content.slice(0, content.indexOf("\n<style")),
+            );
+
+            await page.waitForFunction(
+                () => !document.querySelector("vite-error-overlay"),
+                { timeout: pageTimeout },
+            );
+        },
+        setupTimeout,
+    );
+});
+
 describe("with a CSS variable declared in an inline HTML style", () => {
     beforeEach(async () => {
         await addHtmlStyle(":root { --declared-in-html: red; }");

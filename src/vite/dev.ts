@@ -39,6 +39,8 @@ export function verifyDevelopment(options: VerifyOptions): Plugin {
             const source = getStyleSource(id);
             if (source) {
                 verifier?.update(source, code);
+            } else {
+                verifier?.checkImports();
             }
         },
     };

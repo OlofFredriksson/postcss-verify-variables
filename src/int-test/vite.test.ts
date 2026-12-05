@@ -502,6 +502,68 @@ test("Vite stops counting variables from stylesheets in a deleted directory", as
     });
 }, 30_000);
 
+async function loadImportedStyles(
+    server: DevServer,
+    root: string,
+    entry: string,
+): Promise<void> {
+    await writeFile(join(root, "entry.js"), entry);
+    await server.transformRequest("/entry.js");
+    await server.transformRequest("/theme.css");
+    await server.transformRequest("/invalid.css");
+}
+
+async function rewriteEntry(
+    server: DevServer,
+    root: string,
+    entry: string,
+    expected: string,
+): Promise<void> {
+    await writeFile(join(root, "entry.js"), entry);
+    await waitFor(async () => {
+        const result = await server.transformRequest("/entry.js");
+        expect(result?.code).toContain(expected);
+    });
+}
+
+test("Vite stops counting variables from a stylesheet that is no longer imported", async () => {
+    await withDevServer({}, async ({ server, root, warn }) => {
+        await writeFile(join(root, "theme.css"), ":root { --missing: red; }");
+        await loadImportedStyles(
+            server,
+            root,
+            'import "./theme.css";\nimport "./invalid.css";\n',
+        );
+        await waitForDevCheck();
+        expect(warn).not.toHaveBeenCalled();
+
+        await rewriteEntry(
+            server,
+            root,
+            'import "./invalid.css";\n',
+            "invalid.css",
+        );
+
+        await waitForWarning(warn);
+        expect(String(warn.mock.calls[0][0])).toContain(
+            'CSS variable "--missing"',
+        );
+    });
+}, 30_000);
+
+test("Vite keeps counting imported stylesheets when another module changes", async () => {
+    await withDevServer({}, async ({ server, root, warn }) => {
+        await writeFile(join(root, "theme.css"), ":root { --missing: red; }");
+        const entry = 'import "./theme.css";\nimport "./invalid.css";\n';
+        await loadImportedStyles(server, root, entry);
+
+        await rewriteEntry(server, root, `${entry}// changed\n`, "changed");
+        await waitForDevCheck();
+
+        expect(warn).not.toHaveBeenCalled();
+    });
+}, 30_000);
+
 test("Vite does not replay a corrected error reported before any client connects", async () => {
     await withDevServer({}, async ({ server, root, warn, connect }) => {
         await server.transformRequest("/invalid.css");
