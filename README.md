@@ -52,9 +52,9 @@ export default defineConfig({
 
 ## What is checked
 
-The plugin checks `var(--name)` references in declaration values against custom properties declared anywhere in the processed PostCSS root or in the [`global`](#global-compiled-css) option. Variables listed in [`ignore`](#ignoring-variables) are also allowed.
+The plugin checks `var(--name)` references in declaration values against custom properties declared or registered with `@property` anywhere in the processed PostCSS root or in the [`global`](#global-compiled-css) option. Variables listed in [`ignore`](#ignoring-variables) are also allowed.
 
-This is a presence check, not a cascade or scope analysis. A declaration counts regardless of its selector or position, even if it would not apply to the element using the variable.
+This is a presence check, not a cascade or scope analysis. A declaration or registration counts regardless of its selector or position, even if it would not apply to the element using the variable.
 
 References in fallbacks are checked too. For example, `var(--primary, var(--fallback))` requires both variables to be declared or ignored, even if `--primary` is declared.
 
@@ -92,7 +92,7 @@ verifyVars({
 }),
 ```
 
-`global` is optional and defaults to an empty string. It must contain valid CSS. Its custom property declarations count as defined, but text in comments or strings does not. References inside `global` itself are not checked.
+`global` is optional and defaults to an empty string. It must contain valid CSS. Its custom property declarations and `@property` registrations count as defined, but text in comments or strings does not. References inside `global` itself are not checked.
 
 ## Custom error banner
 
