@@ -28,6 +28,36 @@ describe("verifyVars", () => {
         expect(result.css).toBe(css);
     });
 
+    it("allows properties registered anywhere in the stylesheet", async () => {
+        const css =
+            ".component { color: var(--color); } @media screen { @PROPERTY --color { initial-value: red; } }";
+
+        const result = await processCss(css);
+
+        expect(result.css).toBe(css);
+    });
+
+    it("allows properties registered in global CSS", async () => {
+        const css = ".component { color: var(--color); }";
+
+        const result = await processCss(css, {
+            global: "@property --color { initial-value: red; }",
+        });
+
+        expect(result.css).toBe(css);
+    });
+
+    it("matches registered property names exactly and ignores other at-rules", async () => {
+        await expect(
+            processCss(
+                "@property --Color { initial-value: red; } .component { color: var(--color); }",
+            ),
+        ).rejects.toThrow('"--color"');
+        await expect(
+            processCss("@other --color {} .component { color: var(--color); }"),
+        ).rejects.toThrow('"--color"');
+    });
+
     it("rejects undefined references within the html selector", async () => {
         await expect(
             processCss("html { --text-color: var(--missing); }"),

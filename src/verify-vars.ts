@@ -37,6 +37,12 @@ function collectDefinedVars(root: Root, definedVars: Set<string>): void {
             definedVars.add(decl.prop);
         }
     });
+    root.walkAtRules(/^property$/i, (rule) => {
+        const name = rule.params.trim();
+        if (name.startsWith("--")) {
+            definedVars.add(name);
+        }
+    });
 }
 
 /**
