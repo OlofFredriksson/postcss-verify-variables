@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [1.2.1](https://github.com/OlofFredriksson/postcss-verify-variables/compare/v1.2.0...v1.2.1) (2026-12-06)
+
+### Bug Fixes
+
+* align plugin names with package name ([8354e3f](https://github.com/OlofFredriksson/postcss-verify-variables/commit/8354e3fae7a4d8305384c9cb6b7780243fd87432))
+* recognize property registrations ([6acb787](https://github.com/OlofFredriksson/postcss-verify-variables/commit/6acb78713a29ef7feeaba90d28a192865240851c))
+
 ## [1.2.0](https://github.com/OlofFredriksson/postcss-verify-variables/compare/v1.1.0...v1.2.0) (2026-12-05)
 
 ### Features

@@ -1,6 +1,6 @@
 {
   "name": "postcss-verify-variables",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Verify CSS custom property references with PostCSS",
   "keywords": [
     "Utility"
