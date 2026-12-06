@@ -176,7 +176,7 @@ describe("with an undefined CSS variable", () => {
                 (element) => element.shadowRoot?.textContent,
             );
             expect(message).toContain('CSS variable "--undefined-for-overlay"');
-            expect(message).toContain("verify-variables:development");
+            expect(message).toContain("postcss-verify-variables:development");
         },
         setupTimeout,
     );

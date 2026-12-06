@@ -1,8 +1,10 @@
 import type { ErrorPayload } from "vite";
 import { CssSyntaxError } from "postcss";
+import { VERIFY_VARS_PLUGIN_NAME } from "../../verify-vars.ts";
 import { isStyleFile } from "./style-source.ts";
 
 const PREPROCESSED_FILE = /\.(?:sass|scss|less|styl|stylus)$/i;
+export const DEVELOPMENT_PLUGIN_NAME = `${VERIFY_VARS_PLUGIN_NAME}:development`;
 
 export function toError(error: unknown): Error {
     return error instanceof Error ? error : new Error(String(error));
@@ -43,7 +45,7 @@ export function createErrorPayload(error: Error): ErrorPayload {
         err: {
             message,
             stack: "",
-            plugin: "verify-variables:development",
+            plugin: DEVELOPMENT_PLUGIN_NAME,
             id: location?.file,
             loc: processed ? undefined : location,
         },

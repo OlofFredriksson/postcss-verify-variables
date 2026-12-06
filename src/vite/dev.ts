@@ -1,6 +1,7 @@
 import type { Plugin } from "vite";
 import { normalizePath } from "vite";
 import type { VerifyOptions } from "../verify-vars.ts";
+import { DEVELOPMENT_PLUGIN_NAME } from "./dev/error-payload.ts";
 import { getStyleSource } from "./dev/style-source.ts";
 import {
     type StyleVerifier,
@@ -11,7 +12,7 @@ export function verifyDevelopment(options: VerifyOptions): Plugin {
     let verifier: StyleVerifier | undefined;
 
     return {
-        name: "verify-variables:development",
+        name: DEVELOPMENT_PLUGIN_NAME,
         apply: "serve",
         configureServer(server) {
             const current = createStyleVerifier(server, options);

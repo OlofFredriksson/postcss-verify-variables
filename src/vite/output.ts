@@ -24,7 +24,7 @@ function readSource(asset: OutputAsset): string {
 
 export function verifyOutput(options: VerifyOptions): Plugin {
     return {
-        name: "verify-variables:output",
+        name: `${VERIFY_VARS_PLUGIN_NAME}:output`,
         apply: "build",
         enforce: "post",
         configResolved(config) {

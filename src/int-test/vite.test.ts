@@ -26,6 +26,13 @@ const buildConfig = {
     build: { write: false },
 } satisfies InlineConfig;
 
+test("Vite plugin names use the package name", () => {
+    expect(verifyVarsVite().map((plugin) => plugin.name)).toEqual([
+        "postcss-verify-variables:output",
+        "postcss-verify-variables:development",
+    ]);
+});
+
 function buildInvalid(
     options: Parameters<typeof verifyVarsVite>[0] = {},
 ): ReturnType<typeof build> {
@@ -304,7 +311,12 @@ test("Vite warns about undefined variables without failing development transform
             const message = expect.stringContaining('CSS variable "--missing"');
             const file = normalizePath(join(root, "invalid.css"));
             const loc = { file, line: 2, column: 16 };
-            const error = expect.objectContaining({ message, id: file, loc });
+            const error = expect.objectContaining({
+                message,
+                id: file,
+                loc,
+                plugin: "postcss-verify-variables:development",
+            });
             expectOverlayError(overlay, error);
 
             warn.mockClear();

@@ -1,10 +1,10 @@
 import { type Plugin, type Root, parse } from "postcss";
 import valueParser from "postcss-value-parser";
 
-export const VERIFY_VARS_PLUGIN_NAME = "postcss-verify-variables-vars";
+export const VERIFY_VARS_PLUGIN_NAME = "postcss-verify-variables";
 
 /**
- * Configuration options for postcss-verify-variables-vars.
+ * Configuration options for postcss-verify-variables.
  */
 export interface VerifyOptions {
     /**

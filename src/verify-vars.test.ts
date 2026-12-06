@@ -68,6 +68,7 @@ describe("verifyVars", () => {
         await expect(
             processCss(".component { color: var(--missing); }"),
         ).rejects.toMatchObject({
+            plugin: "postcss-verify-variables",
             reason: [
                 'CSS variable "--missing" referenced in "color" could not be verified.',
                 'It is not declared in the processed CSS or "global" and is not listed in "ignore".',
