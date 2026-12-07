@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [1.2.2](https://github.com/OlofFredriksson/postcss-verify-variables/compare/v1.2.1...v1.2.2) (2026-12-07)
+
+### Bug Fixes
+
+* verify CSS variables in HTML style attributes ([efea18d](https://github.com/OlofFredriksson/postcss-verify-variables/commit/efea18d0c3ad9646c9db76b023c5f7732b182e26))
+* verify CSS variables in inline HTML styles ([35861ac](https://github.com/OlofFredriksson/postcss-verify-variables/commit/35861ac373535072b2c658f7df52600dc22b8eb8))
+
 ## [1.2.1](https://github.com/OlofFredriksson/postcss-verify-variables/compare/v1.2.0...v1.2.1) (2026-12-06)
 
 ### Bug Fixes
