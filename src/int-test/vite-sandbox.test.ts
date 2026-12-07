@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ViteDevServer, build, createServer } from "vite";
 import { type Browser, type Page, launch } from "puppeteer";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const sandbox = fileURLToPath(new URL("../../vite-sandbox", import.meta.url));
 const modules = fileURLToPath(new URL("../../node_modules", import.meta.url));
@@ -72,6 +72,7 @@ async function startSandbox(): Promise<void> {
         root: sandboxRoot,
         server: { host: "127.0.0.1", port: 0 },
     });
+    vi.spyOn(server.config.logger, "warn").mockImplementation(() => undefined);
     await server.listen();
     const url = server.resolvedUrls?.local[0];
     if (!url) {
@@ -92,6 +93,7 @@ async function stopSandbox(): Promise<void> {
         try {
             await server?.close();
         } finally {
+            vi.restoreAllMocks();
             if (root) {
                 await rm(root, { recursive: true, force: true });
             }
