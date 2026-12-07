@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type ViteDevServer, createServer } from "vite";
+import { type ViteDevServer, build, createServer } from "vite";
 import { type Browser, type Page, launch } from "puppeteer";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
@@ -141,6 +141,22 @@ async function overlayMessage(): Promise<string | null | undefined> {
     return overlay?.evaluate((element) => element.shadowRoot?.textContent);
 }
 
+async function overlayHidden(): Promise<boolean> {
+    await page.waitForFunction(
+        () => !document.querySelector("vite-error-overlay"),
+        { timeout: pageTimeout },
+    );
+    return (await page.$("vite-error-overlay")) === null;
+}
+
+function buildSandbox(): ReturnType<typeof build> {
+    return build({
+        root: sandboxRoot,
+        logLevel: "silent",
+        build: { write: false },
+    });
+}
+
 beforeEach(createSandbox, setupTimeout);
 
 afterEach(stopSandbox, setupTimeout);
@@ -154,7 +170,8 @@ describe("with valid CSS", () => {
             expect(
                 await page.waitForSelector("button", { timeout: pageTimeout }),
             ).not.toBeNull();
-            expect(await page.$("vite-error-overlay")).toBeNull();
+            expect(await overlayHidden()).toBe(true);
+            await expect(buildSandbox()).resolves.toBeDefined();
         },
         setupTimeout,
     );
@@ -167,14 +184,7 @@ describe("with an undefined CSS variable", () => {
     test(
         "Vite displays the variable error in its overlay",
         async () => {
-            const overlay = await page.waitForSelector("vite-error-overlay", {
-                visible: true,
-                timeout: pageTimeout,
-            });
-            expect(overlay).not.toBeNull();
-            const message = await overlay?.evaluate(
-                (element) => element.shadowRoot?.textContent,
-            );
+            const message = await overlayMessage();
             expect(message).toContain('CSS variable "--undefined-for-overlay"');
             expect(message).toContain("postcss-verify-variables:development");
         },
@@ -201,14 +211,7 @@ describe("with a custom error banner", () => {
     test(
         "Vite displays the banner above the variable error in its overlay",
         async () => {
-            const overlay = await page.waitForSelector("vite-error-overlay", {
-                visible: true,
-                timeout: pageTimeout,
-            });
-            expect(overlay).not.toBeNull();
-            const message = await overlay?.evaluate(
-                (element) => element.shadowRoot?.textContent,
-            );
+            const message = await overlayMessage();
             expect(message).toContain(
                 'Custom variable error\nCSS variable "--undefined-for-overlay"',
             );
@@ -233,6 +236,9 @@ describe.each([
             expect(await overlayMessage()).toContain(
                 'CSS variable "--undefined-in-sfc"',
             );
+            await expect(buildSandbox()).rejects.toThrow(
+                'CSS variable "--undefined-in-sfc"',
+            );
         },
         setupTimeout,
     );
@@ -246,6 +252,9 @@ describe("with an undefined CSS variable in an inline HTML style", () => {
         "Vite displays the variable error in its overlay",
         async () => {
             expect(await overlayMessage()).toContain(
+                'CSS variable "--undefined-in-html"',
+            );
+            await expect(buildSandbox()).rejects.toThrow(
                 'CSS variable "--undefined-in-html"',
             );
         },
@@ -266,7 +275,8 @@ describe("with a CSS variable declared in a Vue SFC style block", () => {
             expect(
                 await page.waitForSelector("button", { timeout: pageTimeout }),
             ).not.toBeNull();
-            expect(await page.$("vite-error-overlay")).toBeNull();
+            expect(await overlayHidden()).toBe(true);
+            await expect(buildSandbox()).resolves.toBeDefined();
         },
         setupTimeout,
     );
@@ -292,7 +302,8 @@ describe("with a CSS variable imported from Sass and used in a Vue SFC", () => {
             expect(
                 await page.waitForSelector("button", { timeout: pageTimeout }),
             ).not.toBeNull();
-            expect(await page.$("vite-error-overlay")).toBeNull();
+            expect(await overlayHidden()).toBe(true);
+            await expect(buildSandbox()).resolves.toBeDefined();
         },
         setupTimeout,
     );
@@ -318,10 +329,8 @@ describe("with an undefined CSS variable declared in a Vue SFC style block that 
                 content.slice(0, content.indexOf("\n<style")),
             );
 
-            await page.waitForFunction(
-                () => !document.querySelector("vite-error-overlay"),
-                { timeout: pageTimeout },
-            );
+            expect(await overlayHidden()).toBe(true);
+            await expect(buildSandbox()).resolves.toBeDefined();
         },
         setupTimeout,
     );
@@ -340,7 +349,8 @@ describe("with a CSS variable declared in an inline HTML style", () => {
             expect(
                 await page.waitForSelector("button", { timeout: pageTimeout }),
             ).not.toBeNull();
-            expect(await page.$("vite-error-overlay")).toBeNull();
+            expect(await overlayHidden()).toBe(true);
+            await expect(buildSandbox()).resolves.toBeDefined();
         },
         setupTimeout,
     );

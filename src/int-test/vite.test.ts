@@ -28,6 +28,7 @@ const buildConfig = {
 
 test("Vite plugin names use the package name", () => {
     expect(verifyVarsVite().map((plugin) => plugin.name)).toEqual([
+        "postcss-verify-variables:inline-html",
         "postcss-verify-variables:output",
         "postcss-verify-variables:development",
     ]);
@@ -222,6 +223,112 @@ test("the PostCSS plugin rejects variables declared in another Vite CSS module",
 test("Vite rejects an undefined variable in the generated CSS", async () => {
     await expect(buildInvalid()).rejects.toThrow('CSS variable "--missing"');
 });
+
+test("Vite checks CSS emitted by a post-enforced plugin", async () => {
+    await expect(
+        build({
+            ...buildConfig,
+            plugins: [
+                {
+                    name: "late-css",
+                    enforce: "post",
+                    generateBundle: {
+                        order: "post",
+                        handler() {
+                            this.emitFile({
+                                type: "asset",
+                                fileName: "late.css",
+                                source: "body { color: var(--late-missing); }",
+                            });
+                        },
+                    },
+                },
+                verifyVarsVite(),
+            ],
+        }),
+    ).rejects.toThrow('CSS variable "--late-missing"');
+});
+
+test("Vite verifies compiled HTML styles together with CSS assets", async () => {
+    const root = await mkdtemp(join(tmpdir(), "verify-variables-html-"));
+    try {
+        await writeFile(
+            join(root, "index.html"),
+            `<!doctype html>
+<!-- <style>body { color: var(--not-a-style); }</style> -->
+<style>@import "./inline.css"; body { color: var(--from-asset); }</style>
+<script type="module" src="/main.js"></script>`,
+        );
+        await writeFile(join(root, "main.js"), 'import "./main.css";');
+        await writeFile(
+            join(root, "main.css"),
+            ":root { --from-asset: red; } body { color: var(--from-inline); }",
+        );
+        await writeFile(
+            join(root, "inline.css"),
+            ":root { --from-inline: blue; }",
+        );
+        await expect(
+            build({
+                ...buildConfig,
+                root,
+                plugins: [verifyVarsVite()],
+            }),
+        ).resolves.toBeDefined();
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+test("Vite updates inline HTML styles during watch builds", async () => {
+    const root = await mkdtemp(join(tmpdir(), "verify-variables-watch-"));
+    try {
+        const html = join(root, "index.html");
+        const css = join(root, "main.css");
+        await writeFile(
+            html,
+            '<style>:root { --from-html: red; }</style><script type="module" src="/main.js"></script>',
+        );
+        await writeFile(join(root, "main.js"), 'import "./main.css";');
+        await writeFile(css, "body { color: var(--from-html); }");
+        const watcher = await build({
+            ...buildConfig,
+            root,
+            build: { ...buildConfig.build, watch: {} },
+            plugins: [verifyVarsVite()],
+        });
+        if (!("on" in watcher)) {
+            throw new Error("Expected a Vite build watcher");
+        }
+        try {
+            const results: Array<Error | null> = [];
+            watcher.on("event", async (event) => {
+                if (event.code !== "BUNDLE_END" && event.code !== "ERROR") {
+                    return;
+                }
+                await event.result.close();
+                results.push(event.code === "ERROR" ? event.error : null);
+            });
+            await waitFor(() => expect(results).toHaveLength(1));
+            expect(results[0]).toBeNull();
+
+            await writeFile(css, "body { background: var(--from-html); }");
+            await waitFor(() => expect(results).toHaveLength(2));
+            expect(results[1]).toBeNull();
+
+            await writeFile(
+                html,
+                '<script type="module" src="/main.js"></script>',
+            );
+            await waitFor(() => expect(results).toHaveLength(3));
+            expect(results[2]?.message).toContain('CSS variable "--from-html"');
+        } finally {
+            await watcher.close();
+        }
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+}, 30_000);
 
 test("Vite CLI reports a verification error without PostCSS stack frames", async () => {
     const root = await mkdtemp(join(tmpdir(), "verify-variables-cli-"));
