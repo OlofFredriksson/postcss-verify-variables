@@ -1,4 +1,5 @@
 import { normalizePath } from "vite";
+import { isInlineHtmlStyleQuery } from "../style-id.ts";
 
 const STYLE_FILE = /\.(?:css|pcss|postcss|sass|scss|less|styl|stylus)$/i;
 const NON_CSS_QUERY = /[?&](?:worker|sharedworker|raw|url)\b/;
@@ -37,7 +38,7 @@ function getEmbeddedKind(query: string): "vue" | "html-proxy" | undefined {
     if (params.get("type") === "style" && params.has("vue")) {
         return "vue";
     }
-    return params.has("html-proxy") ? "html-proxy" : undefined;
+    return isInlineHtmlStyleQuery(query) ? "html-proxy" : undefined;
 }
 
 /**

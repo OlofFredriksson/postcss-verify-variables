@@ -4,6 +4,7 @@ import verifyVars, {
     type VerifyOptions,
     VERIFY_VARS_PLUGIN_NAME,
 } from "../verify-vars.ts";
+import { isInlineHtmlStyleQuery } from "./style-id.ts";
 import { verifyStyles } from "./verify-styles.ts";
 
 const decoder = new TextDecoder();
@@ -26,14 +27,9 @@ export function verifyOutput(options: VerifyOptions): Plugin[] {
         apply: "build",
         transform(code, id) {
             const queryStart = id.indexOf("?");
-            if (queryStart === -1) {
-                return;
-            }
-            const params = new URLSearchParams(id.slice(queryStart + 1));
             if (
-                !params.has("html-proxy") ||
-                !params.has("inline-css") ||
-                params.has("style-attr")
+                queryStart === -1 ||
+                !isInlineHtmlStyleQuery(id.slice(queryStart + 1))
             ) {
                 return;
             }

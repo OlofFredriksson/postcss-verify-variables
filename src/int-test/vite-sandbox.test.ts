@@ -129,6 +129,19 @@ async function addHtmlStyle(css: string): Promise<void> {
     );
 }
 
+async function addHtmlStyleAttribute(css: string): Promise<void> {
+    const file = join(sandboxRoot, "index.html");
+    const html = await readFile(file, "utf8");
+    const app = '<div id="app"></div>';
+    if (!html.includes(app)) {
+        throw new Error("Vite sandbox HTML is missing the app element");
+    }
+    await writeFile(
+        file,
+        html.replace(app, () => `<div id="app" style="${css}"></div>`),
+    );
+}
+
 async function appendGlobalCss(css: string): Promise<void> {
     await appendFile(join(sandboxRoot, "src/style.css"), `\n${css}\n`);
 }
@@ -256,6 +269,28 @@ describe("with an undefined CSS variable in an inline HTML style", () => {
             );
             await expect(buildSandbox()).rejects.toThrow(
                 'CSS variable "--undefined-in-html"',
+            );
+        },
+        setupTimeout,
+    );
+});
+
+describe("with an undefined CSS variable in an HTML style attribute", () => {
+    beforeEach(() =>
+        addHtmlStyleAttribute(
+            "background-image: url(data:image/svg+xml,%3Csvg/%3E); color: var(--undefined-in-html-attribute);",
+        ),
+    );
+    beforeEach(startSandbox, setupTimeout);
+
+    test(
+        "Vite reports the variable in development and production builds",
+        async () => {
+            expect(await overlayMessage()).toContain(
+                'CSS variable "--undefined-in-html-attribute"',
+            );
+            await expect(buildSandbox()).rejects.toThrow(
+                'CSS variable "--undefined-in-html-attribute"',
             );
         },
         setupTimeout,
