@@ -272,6 +272,32 @@ describe("with a CSS variable declared in a Vue SFC style block", () => {
     );
 });
 
+describe("with a CSS variable imported from Sass and used in a Vue SFC", () => {
+    beforeEach(async () => {
+        await writeFile(
+            join(sandboxRoot, "src/main.scss"),
+            ":root { --imported-from-main-scss: red; }\n",
+        );
+        await appendFile(
+            join(sandboxRoot, "src/main.ts"),
+            '\nimport "./main.scss";\n',
+        );
+        await appendSfcStyle("main { color: var(--imported-from-main-scss); }");
+    });
+    beforeEach(startSandbox, setupTimeout);
+
+    test(
+        "Vite counts the imported Sass declaration and shows no error",
+        async () => {
+            expect(
+                await page.waitForSelector("button", { timeout: pageTimeout }),
+            ).not.toBeNull();
+            expect(await page.$("vite-error-overlay")).toBeNull();
+        },
+        setupTimeout,
+    );
+});
+
 describe("with an undefined CSS variable declared in a Vue SFC style block that is then removed", () => {
     beforeEach(() =>
         appendSfcStyle("main { color: var(--undefined-in-sfc); }"),
