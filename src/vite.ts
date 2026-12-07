@@ -6,8 +6,8 @@ import { verifyOutput } from "./vite/output.ts";
 export type { VerifyOptions } from "./verify-vars.ts";
 
 /**
- * Verify all generated Vite CSS assets together.
+ * Verify generated Vite CSS assets and inline HTML styles together.
  */
 export function verifyVarsVite(options: VerifyOptions = {}): Plugin[] {
-    return [verifyOutput(options), verifyDevelopment(options)];
+    return [...verifyOutput(options), verifyDevelopment(options)];
 }
