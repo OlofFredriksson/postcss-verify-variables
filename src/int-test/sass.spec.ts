@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { expect, test } from "vitest";
+import { expect, it } from "vitest";
 
 function runBuild(
     name: string,
@@ -21,7 +21,8 @@ function runBuild(
     return run(process.execPath, args);
 }
 
-test("compiles Sass modules and verifies the resulting CSS", async () => {
+it("compiles Sass modules and verifies the resulting CSS", async () => {
+    expect.assertions(1);
     const { stdout } = await runBuild("valid");
 
     expect(stdout).toMatchInlineSnapshot(`
@@ -39,7 +40,8 @@ test("compiles Sass modules and verifies the resulting CSS", async () => {
     `);
 });
 
-test("finds variables declared in deeply nested Sass modules", async () => {
+it("finds variables declared in deeply nested Sass modules", async () => {
+    expect.assertions(1);
     const { stdout } = await runBuild("deep");
 
     expect(stdout).toMatchInlineSnapshot(`
@@ -54,7 +56,8 @@ test("finds variables declared in deeply nested Sass modules", async () => {
     `);
 });
 
-test("fails the build for an undefined variable in compiled Sass", async () => {
+it("fails the build for an undefined variable in compiled Sass", async () => {
+    expect.assertions(1);
     let message: string | undefined;
     try {
         await runBuild("invalid");
@@ -73,7 +76,8 @@ test("fails the build for an undefined variable in compiled Sass", async () => {
     `);
 });
 
-test("allows variables declared in already compiled global CSS", async () => {
+it("allows variables declared in already compiled global CSS", async () => {
+    expect.assertions(1);
     const { stdout } = await runBuild("global", "global.css");
 
     expect(stdout).toMatchInlineSnapshot(`

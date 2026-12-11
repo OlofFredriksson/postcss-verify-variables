@@ -1,5 +1,6 @@
 import defaultConfig, { defineConfig } from "@forsakringskassan/eslint-config";
 import typescriptConfig from "@forsakringskassan/eslint-config-typescript";
+import vitestConfig from "@forsakringskassan/eslint-config-vitest";
 import vueConfig from "@forsakringskassan/eslint-config-vue";
 
 export default [
@@ -16,6 +17,7 @@ export default [
     ...defaultConfig,
     typescriptConfig(),
     vueConfig(),
+    vitestConfig(),
 
     {
         name: "Cypress test globals",
