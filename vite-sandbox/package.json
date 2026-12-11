@@ -10,9 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fkui/design": "7.0.0",
-    "@fkui/theme-default": "7.0.0",
-    "@fkui/vue": "7.0.0",
+    "@fkui/design": "7.0.1",
+    "@fkui/theme-default": "7.0.1",
+    "@fkui/vue": "7.0.1",
     "vue": "3.5.47"
   },
   "devDependencies": {
