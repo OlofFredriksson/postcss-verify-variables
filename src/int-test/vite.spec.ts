@@ -1,14 +1,14 @@
+/* eslint-disable vitest/prefer-expect-assertions -- technical debt*/
 import { spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type InlineConfig, build, createServer, normalizePath } from "vite";
-import { type MockInstance, expect, test, vi } from "vitest";
+import { type MockInstance, expect, it, vi } from "vitest";
 
-// eslint-disable-next-line import-x/no-unresolved -- The package is built before integration tests.
 import { verifyVars } from "postcss-verify-variables";
-// eslint-disable-next-line import-x/no-unresolved -- The package is built before integration tests.
+
 import { verifyVarsVite } from "postcss-verify-variables/vite";
 
 const fixtureRoot = fileURLToPath(
@@ -26,7 +26,7 @@ const buildConfig = {
     build: { write: false },
 } satisfies InlineConfig;
 
-test("Vite plugin names use the package name", () => {
+it("Vite plugin names use the package name", () => {
     expect(verifyVarsVite().map((plugin) => plugin.name)).toEqual([
         "postcss-verify-variables:inline-html",
         "postcss-verify-variables:output",
@@ -193,7 +193,7 @@ async function expectCleanClientConnect(
     expect(client.messages).not.toContainEqual(unexpected);
 }
 
-test.each([false, true])(
+it.each([false, true])(
     "Vite verifies variables across CSS output (cssCodeSplit: %s)",
     async (cssCodeSplit) => {
         const config = {
@@ -210,7 +210,7 @@ test.each([false, true])(
     },
 );
 
-test("the PostCSS plugin rejects variables declared in another Vite CSS module", async () => {
+it("the PostCSS plugin rejects variables declared in another Vite CSS module", async () => {
     await expect(
         build({
             ...buildConfig,
@@ -220,11 +220,11 @@ test("the PostCSS plugin rejects variables declared in another Vite CSS module",
     ).rejects.toThrow('CSS variable "--theme-color"');
 });
 
-test("Vite rejects an undefined variable in the generated CSS", async () => {
+it("Vite rejects an undefined variable in the generated CSS", async () => {
     await expect(buildInvalid()).rejects.toThrow('CSS variable "--missing"');
 });
 
-test("Vite checks CSS emitted by a post-enforced plugin", async () => {
+it("Vite checks CSS emitted by a post-enforced plugin", async () => {
     await expect(
         build({
             ...buildConfig,
@@ -249,7 +249,7 @@ test("Vite checks CSS emitted by a post-enforced plugin", async () => {
     ).rejects.toThrow('CSS variable "--late-missing"');
 });
 
-test("Vite verifies compiled HTML styles together with CSS assets", async () => {
+it("Vite verifies compiled HTML styles together with CSS assets", async () => {
     const root = await mkdtemp(join(tmpdir(), "verify-variables-html-"));
     try {
         await writeFile(
@@ -280,7 +280,7 @@ test("Vite verifies compiled HTML styles together with CSS assets", async () => 
     }
 });
 
-test("Vite updates inline HTML styles during watch builds", async () => {
+it("Vite updates inline HTML styles during watch builds", async () => {
     const root = await mkdtemp(join(tmpdir(), "verify-variables-watch-"));
     try {
         const html = join(root, "index.html");
@@ -330,7 +330,7 @@ test("Vite updates inline HTML styles during watch builds", async () => {
     }
 }, 30_000);
 
-test("Vite CLI reports a verification error without PostCSS stack frames", async () => {
+it("Vite CLI reports a verification error without PostCSS stack frames", async () => {
     const root = await mkdtemp(join(tmpdir(), "verify-variables-cli-"));
     try {
         const config = join(root, "vite.config.mjs");
@@ -364,13 +364,13 @@ export default {
     }
 }, 30_000);
 
-test("Vite preserves unrelated CSS syntax errors", async () => {
+it("Vite preserves unrelated CSS syntax errors", async () => {
     await expect(buildInvalid({ global: "a {" })).rejects.toThrow(
         "Unclosed block",
     );
 });
 
-test.each([
+it.each([
     ["global", { global: ":root { --missing: red; }" }],
     ["ignore", { ignore: ["--missing"] }],
 ])("Vite honors %s for generated CSS", async (_name, options) => {
@@ -379,7 +379,7 @@ test.each([
     expect(css[0]).toContain("var(--missing)");
 });
 
-test.each([
+it.each([
     ["global", { global: ":root { --other: red; }" }],
     ["ignore", { ignore: ["--other"] }],
 ])("Vite does not allow unrelated variables in %s", async (_name, options) => {
@@ -388,7 +388,7 @@ test.each([
     );
 });
 
-test("Vite rejects multiple output configurations rather than checking them separately", async () => {
+it("Vite rejects multiple output configurations rather than checking them separately", async () => {
     await expect(
         build({
             ...buildConfig,
@@ -403,7 +403,7 @@ test("Vite rejects multiple output configurations rather than checking them sepa
     );
 });
 
-test("Vite warns about undefined variables without failing development transforms or running a build", async () => {
+it("Vite warns about undefined variables without failing development transforms or running a build", async () => {
     let builds = 0;
     await withDevServer(
         {},
@@ -448,7 +448,7 @@ test("Vite warns about undefined variables without failing development transform
     expect(builds).toBe(0);
 }, 30_000);
 
-test("Vite verifies compiled Sass, including imported partials, with other stylesheets", async () => {
+it("Vite verifies compiled Sass, including imported partials, with other stylesheets", async () => {
     await withDevServer(
         {},
         async ({ server, root, warn, overlay, connect }) => {
@@ -481,7 +481,7 @@ test("Vite verifies compiled Sass, including imported partials, with other style
     );
 }, 30_000);
 
-test("Vite rechecks compiled Sass after an imported partial changes", async () => {
+it("Vite rechecks compiled Sass after an imported partial changes", async () => {
     await withDevServer({}, async ({ server, root, warn, connect }) => {
         await connect();
         const partial = join(root, "_partial.scss");
@@ -515,7 +515,7 @@ test("Vite rechecks compiled Sass after an imported partial changes", async () =
     });
 }, 30_000);
 
-test("Vite does not verify CSS imported as raw text", async () => {
+it("Vite does not verify CSS imported as raw text", async () => {
     await withDevServer({}, async ({ server, warn }) => {
         const result = await server.transformRequest("/invalid.css?raw");
         expect(result?.code).toContain("var(--missing)");
@@ -524,7 +524,7 @@ test("Vite does not verify CSS imported as raw text", async () => {
     });
 });
 
-test.each([
+it.each([
     ["without a final newline", ".first { color: red; }"],
     ["with a final newline", ".first { color: red; }\n"],
     ["with CRLF newlines", ".first {\r\n  color: red;\r\n}\r\n"],
@@ -552,7 +552,7 @@ test.each([
     );
 });
 
-test("Vite replays active CSS errors to reconnecting clients until fixed", async () => {
+it("Vite replays active CSS errors to reconnecting clients until fixed", async () => {
     await withDevServer({}, async ({ server, root, warn, connect }) => {
         const initial = await connect();
         await server.transformRequest("/invalid.css");
@@ -582,7 +582,7 @@ test("Vite replays active CSS errors to reconnecting clients until fixed", async
     });
 }, 30_000);
 
-test("Vite stops counting variables from a deleted stylesheet", async () => {
+it("Vite stops counting variables from a deleted stylesheet", async () => {
     await withDevServer({}, async ({ server, root, warn }) => {
         await loadVariable(server, root, "--missing");
         await server.transformRequest("/invalid.css");
@@ -600,7 +600,7 @@ test("Vite stops counting variables from a deleted stylesheet", async () => {
     });
 }, 30_000);
 
-test("Vite stops counting variables from stylesheets in a deleted directory", async () => {
+it("Vite stops counting variables from stylesheets in a deleted directory", async () => {
     await withDevServer({}, async ({ server, root, warn }) => {
         await mkdir(join(root, "theme"));
         await writeFile(
@@ -649,7 +649,7 @@ async function rewriteEntry(
     });
 }
 
-test("Vite stops counting variables from a stylesheet that is no longer imported", async () => {
+it("Vite stops counting variables from a stylesheet that is no longer imported", async () => {
     await withDevServer({}, async ({ server, root, warn }) => {
         await writeFile(join(root, "theme.css"), ":root { --missing: red; }");
         await loadImportedStyles(
@@ -674,7 +674,7 @@ test("Vite stops counting variables from a stylesheet that is no longer imported
     });
 }, 30_000);
 
-test("Vite keeps counting imported stylesheets when another module changes", async () => {
+it("Vite keeps counting imported stylesheets when another module changes", async () => {
     await withDevServer({}, async ({ server, root, warn }) => {
         await writeFile(join(root, "theme.css"), ":root { --missing: red; }");
         const entry = 'import "./theme.css";\nimport "./invalid.css";\n';
@@ -689,7 +689,7 @@ test("Vite keeps counting imported stylesheets when another module changes", asy
     });
 }, 30_000);
 
-test("Vite does not replay a corrected error reported before any client connects", async () => {
+it("Vite does not replay a corrected error reported before any client connects", async () => {
     await withDevServer({}, async ({ server, root, warn, connect }) => {
         await server.transformRequest("/invalid.css");
         await waitForWarning(warn);
@@ -703,7 +703,7 @@ test("Vite does not replay a corrected error reported before any client connects
     });
 }, 30_000);
 
-test.each([
+it.each([
     ["global", { global: ":root { --missing: red; }" }],
     ["ignore", { ignore: ["--missing"] }],
 ])("Vite honors %s for CSS in development", async (_name, options) => {
@@ -715,7 +715,7 @@ test.each([
     });
 });
 
-test("Vite verifies a lazy stylesheet when it is loaded in development", async () => {
+it("Vite verifies a lazy stylesheet when it is loaded in development", async () => {
     await withDevServer({}, async ({ server, root, warn }) => {
         await writeFile(
             join(root, "lazy.css"),

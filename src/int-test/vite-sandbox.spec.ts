@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ViteDevServer, build, createServer } from "vite";
 import { type Browser, type Page, launch } from "puppeteer";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sandbox = fileURLToPath(new URL("../../vite-sandbox", import.meta.url));
 const modules = fileURLToPath(new URL("../../node_modules", import.meta.url));
@@ -124,7 +124,9 @@ async function appendSfcStyle(
 async function addHtmlStyle(css: string): Promise<void> {
     const file = join(sandboxRoot, "index.html");
     const html = await readFile(file, "utf8");
-    expect(html).toContain("</head>");
+    if (!html.includes("</head>")) {
+        throw new Error("Vite sandbox HTML is missing the closing head tag");
+    }
     await writeFile(
         file,
         html.replace("</head>", () => `<style>\n${css}\n</style>\n</head>`),
@@ -179,9 +181,10 @@ afterEach(stopSandbox, setupTimeout);
 describe("with valid CSS", () => {
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "the Vite sandbox renders a button",
         async () => {
+            expect.assertions(3);
             expect(
                 await page.waitForSelector("button", { timeout: pageTimeout }),
             ).not.toBeNull();
@@ -194,11 +197,13 @@ describe("with valid CSS", () => {
 
 describe("with an undefined CSS variable", () => {
     beforeEach(appendInvalidCss);
+
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "Vite displays the variable error in its overlay",
         async () => {
+            expect.assertions(3);
             const message = await overlayMessage();
             expect(message).toContain('CSS variable "--undefined-for-overlay"');
             expect(message).toContain("postcss-verify-variables:development");
@@ -215,7 +220,6 @@ describe("with a custom error banner", () => {
         await appendInvalidCss();
         const configPath = join(sandboxRoot, "vite.config.js");
         const config = await readFile(configPath, "utf8");
-        expect(config).toContain("verifyVarsVite()");
         await writeFile(
             configPath,
             config.replace(
@@ -224,11 +228,13 @@ describe("with a custom error banner", () => {
             ),
         );
     });
+
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "Vite displays the banner above the variable error in its overlay",
         async () => {
+            expect.assertions(2);
             const message = await overlayMessage();
             expect(message).toContain(
                 'Custom variable error\nCSS variable "--undefined-for-overlay"',
@@ -249,11 +255,13 @@ describe.each([
     beforeEach(() =>
         appendSfcStyle("main { color: var(--undefined-in-sfc); }", attributes),
     );
+
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "Vite displays the variable error in its overlay",
         async () => {
+            expect.assertions(2);
             expect(await overlayMessage()).toContain(
                 'CSS variable "--undefined-in-sfc"',
             );
@@ -267,11 +275,13 @@ describe.each([
 
 describe("with an undefined CSS variable in an inline HTML style", () => {
     beforeEach(() => addHtmlStyle("main { color: var(--undefined-in-html); }"));
+
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "Vite displays the variable error in its overlay",
         async () => {
+            expect.assertions(2);
             expect(await overlayMessage()).toContain(
                 'CSS variable "--undefined-in-html"',
             );
@@ -289,11 +299,13 @@ describe("with an undefined CSS variable in an HTML style attribute", () => {
             "background-image: url(data:image/svg+xml,%3Csvg/%3E); color: var(--undefined-in-html-attribute);",
         ),
     );
+
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "Vite reports the variable in development and production builds",
         async () => {
+            expect.assertions(2);
             expect(await overlayMessage()).toContain(
                 'CSS variable "--undefined-in-html-attribute"',
             );
@@ -310,11 +322,13 @@ describe("with a CSS variable declared in a Vue SFC style block", () => {
         await appendSfcStyle(":root { --declared-in-sfc: red; }");
         await appendGlobalCss("main { color: var(--declared-in-sfc); }");
     });
+
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "Vite counts the declaration and shows no error",
         async () => {
+            expect.assertions(3);
             expect(
                 await page.waitForSelector("button", { timeout: pageTimeout }),
             ).not.toBeNull();
@@ -337,11 +351,13 @@ describe("with a CSS variable imported from Sass and used in a Vue SFC", () => {
         );
         await appendSfcStyle("main { color: var(--imported-from-main-scss); }");
     });
+
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "Vite counts the imported Sass declaration and shows no error",
         async () => {
+            expect.assertions(3);
             expect(
                 await page.waitForSelector("button", { timeout: pageTimeout }),
             ).not.toBeNull();
@@ -356,11 +372,13 @@ describe("with an undefined CSS variable declared in a Vue SFC style block that 
     beforeEach(() =>
         appendSfcStyle("main { color: var(--undefined-in-sfc); }"),
     );
+
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "Vite clears the variable error from its overlay",
         async () => {
+            expect.assertions(3);
             expect(await overlayMessage()).toContain(
                 'CSS variable "--undefined-in-sfc"',
             );
@@ -384,11 +402,13 @@ describe("with a CSS variable declared in an inline HTML style", () => {
         await addHtmlStyle(":root { --declared-in-html: red; }");
         await appendGlobalCss("main { color: var(--declared-in-html); }");
     });
+
     beforeEach(startSandbox, setupTimeout);
 
-    test(
+    it(
         "Vite counts the declaration and shows no error",
         async () => {
+            expect.assertions(3);
             expect(
                 await page.waitForSelector("button", { timeout: pageTimeout }),
             ).not.toBeNull();
