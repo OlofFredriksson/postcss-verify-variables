@@ -48,7 +48,6 @@
   },
   "allowScripts": {
     "@parcel/watcher": false,
-    "cypress": false,
     "puppeteer": true,
     "unrs-resolver": true
   },

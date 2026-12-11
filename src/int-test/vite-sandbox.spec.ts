@@ -23,6 +23,37 @@ beforeEach(createSandbox, setupTimeout);
 
 afterEach(stopSandbox, setupTimeout);
 
+describe("Vite sandbox smoke test (only verifies that the sandbox itself works)", () => {
+    beforeEach(startSandbox, setupTimeout);
+
+    it(
+        "renders the sandbox and updates the button counter",
+        async () => {
+            expect.assertions(3);
+            expect(
+                await sandboxContext.page.$eval(
+                    "h1",
+                    (element) => element.textContent,
+                ),
+            ).toBe("Vite sandbox");
+            expect(
+                await sandboxContext.page.$eval(
+                    "p",
+                    (element) => element.textContent,
+                ),
+            ).toBe("Button clicks: 0");
+            await sandboxContext.page.click("button");
+            expect(
+                await sandboxContext.page.$eval(
+                    "p",
+                    (element) => element.textContent,
+                ),
+            ).toBe("Button clicks: 1");
+        },
+        setupTimeout,
+    );
+});
+
 describe("with valid CSS", () => {
     beforeEach(startSandbox, setupTimeout);
 

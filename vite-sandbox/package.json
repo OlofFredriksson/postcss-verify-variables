@@ -6,7 +6,6 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "e2e": "start-server-and-test \"vite preview --host 127.0.0.1 --port 4173 --strictPort\" http://127.0.0.1:4173 \"cypress run\"",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -17,9 +16,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "6.1.1",
-    "cypress": "16.5.1",
     "postcss-verify-variables": "file:..",
-    "start-server-and-test": "3.0.13",
     "vite": "8.4.1"
   }
 }
