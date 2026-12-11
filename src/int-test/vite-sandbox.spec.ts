@@ -1,178 +1,23 @@
-import { existsSync } from "node:fs";
-import {
-    appendFile,
-    copyFile,
-    cp,
-    mkdir,
-    mkdtemp,
-    readFile,
-    readdir,
-    rm,
-    stat,
-    symlink,
-    writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { type ViteDevServer, build, createServer } from "vite";
-import { type Browser, type Page, launch } from "puppeteer";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const sandbox = fileURLToPath(new URL("../../vite-sandbox", import.meta.url));
-const modules = fileURLToPath(new URL("../../node_modules", import.meta.url));
-const setupTimeout = 60_000;
-const pageTimeout = 15_000;
-
-let root: string | undefined;
-let sandboxRoot: string;
-let server: ViteDevServer | undefined;
-let browser: Browser | undefined;
-let page: Page;
-
-async function linkModules(source: string, target: string): Promise<void> {
-    await mkdir(target, { recursive: true });
-    if (!existsSync(source)) {
-        return;
-    }
-
-    const entries = await readdir(source);
-    for (const entry of entries) {
-        if (entry === ".vite" || entry === ".vite-temp") {
-            continue;
-        }
-        const from = join(source, entry);
-        const to = join(target, entry);
-        const info = await stat(from);
-        const type = info.isDirectory() ? "junction" : "file";
-        await symlink(from, to, type);
-    }
-}
-
-async function createSandbox(): Promise<void> {
-    root = await mkdtemp(join(tmpdir(), "verify-variables-sandbox-"));
-    sandboxRoot = join(root, "vite-sandbox");
-    await cp(sandbox, sandboxRoot, {
-        recursive: true,
-        filter: (source) => source !== join(sandbox, "node_modules"),
-    });
-    await copyFile(
-        fileURLToPath(new URL("../../tsconfig.json", import.meta.url)),
-        join(root, "tsconfig.json"),
-    );
-    await symlink(modules, join(root, "node_modules"), "junction");
-    await linkModules(
-        join(sandbox, "node_modules"),
-        join(sandboxRoot, "node_modules"),
-    );
-}
-
-async function startSandbox(): Promise<void> {
-    server = await createServer({
-        root: sandboxRoot,
-        server: { host: "127.0.0.1", port: 0 },
-    });
-    vi.spyOn(server.config.logger, "warn").mockImplementation(() => undefined);
-    await server.listen();
-    const url = server.resolvedUrls?.local[0];
-    if (!url) {
-        throw new Error("Vite did not provide a local URL");
-    }
-    browser = await launch({
-        headless: true,
-        args: ["--no-sandbox"],
-    });
-    page = await browser.newPage();
-    await page.goto(url, { waitUntil: "networkidle0" });
-}
-
-async function stopSandbox(): Promise<void> {
-    try {
-        await browser?.close();
-    } finally {
-        try {
-            await server?.close();
-        } finally {
-            vi.restoreAllMocks();
-            if (root) {
-                await rm(root, { recursive: true, force: true });
-            }
-            root = undefined;
-            server = undefined;
-            browser = undefined;
-        }
-    }
-}
-
-async function appendInvalidCss(): Promise<void> {
-    await appendFile(
-        join(sandboxRoot, "src/style.css"),
-        "\nmain { color: var(--undefined-for-overlay); }\n",
-    );
-}
-
-async function appendSfcStyle(
-    css: string,
-    attributes: string = "",
-): Promise<void> {
-    await appendFile(
-        join(sandboxRoot, "src/app.vue"),
-        `\n<style${attributes}>\n${css}\n</style>\n`,
-    );
-}
-
-async function addHtmlStyle(css: string): Promise<void> {
-    const file = join(sandboxRoot, "index.html");
-    const html = await readFile(file, "utf8");
-    if (!html.includes("</head>")) {
-        throw new Error("Vite sandbox HTML is missing the closing head tag");
-    }
-    await writeFile(
-        file,
-        html.replace("</head>", () => `<style>\n${css}\n</style>\n</head>`),
-    );
-}
-
-async function addHtmlStyleAttribute(css: string): Promise<void> {
-    const file = join(sandboxRoot, "index.html");
-    const html = await readFile(file, "utf8");
-    const app = '<div id="app"></div>';
-    if (!html.includes(app)) {
-        throw new Error("Vite sandbox HTML is missing the app element");
-    }
-    await writeFile(
-        file,
-        html.replace(app, () => `<div id="app" style="${css}"></div>`),
-    );
-}
-
-async function appendGlobalCss(css: string): Promise<void> {
-    await appendFile(join(sandboxRoot, "src/style.css"), `\n${css}\n`);
-}
-
-async function overlayMessage(): Promise<string | null | undefined> {
-    const overlay = await page.waitForSelector("vite-error-overlay", {
-        visible: true,
-        timeout: pageTimeout,
-    });
-    return overlay?.evaluate((element) => element.shadowRoot?.textContent);
-}
-
-async function overlayHidden(): Promise<boolean> {
-    await page.waitForFunction(
-        () => !document.querySelector("vite-error-overlay"),
-        { timeout: pageTimeout },
-    );
-    return (await page.$("vite-error-overlay")) === null;
-}
-
-function buildSandbox(): ReturnType<typeof build> {
-    return build({
-        root: sandboxRoot,
-        logLevel: "silent",
-        build: { write: false },
-    });
-}
+import {
+    addHtmlStyle,
+    addHtmlStyleAttribute,
+    appendGlobalCss,
+    appendInvalidCss,
+    appendSfcStyle,
+    buildSandbox,
+    createSandbox,
+    overlayHidden,
+    overlayMessage,
+    pageTimeout,
+    sandboxContext,
+    setupTimeout,
+    startSandbox,
+    stopSandbox,
+} from "./test-utils";
 
 beforeEach(createSandbox, setupTimeout);
 
@@ -186,7 +31,9 @@ describe("with valid CSS", () => {
         async () => {
             expect.assertions(3);
             expect(
-                await page.waitForSelector("button", { timeout: pageTimeout }),
+                await sandboxContext.page.waitForSelector("button", {
+                    timeout: pageTimeout,
+                }),
             ).not.toBeNull();
             expect(await overlayHidden()).toBe(true);
             await expect(buildSandbox()).resolves.toBeDefined();
@@ -218,7 +65,7 @@ describe("with an undefined CSS variable", () => {
 describe("with a custom error banner", () => {
     beforeEach(async () => {
         await appendInvalidCss();
-        const configPath = join(sandboxRoot, "vite.config.js");
+        const configPath = join(sandboxContext.root, "vite.config.js");
         const config = await readFile(configPath, "utf8");
         await writeFile(
             configPath,
@@ -330,7 +177,9 @@ describe("with a CSS variable declared in a Vue SFC style block", () => {
         async () => {
             expect.assertions(3);
             expect(
-                await page.waitForSelector("button", { timeout: pageTimeout }),
+                await sandboxContext.page.waitForSelector("button", {
+                    timeout: pageTimeout,
+                }),
             ).not.toBeNull();
             expect(await overlayHidden()).toBe(true);
             await expect(buildSandbox()).resolves.toBeDefined();
@@ -342,11 +191,11 @@ describe("with a CSS variable declared in a Vue SFC style block", () => {
 describe("with a CSS variable imported from Sass and used in a Vue SFC", () => {
     beforeEach(async () => {
         await writeFile(
-            join(sandboxRoot, "src/main.scss"),
+            join(sandboxContext.root, "src/main.scss"),
             ":root { --imported-from-main-scss: red; }\n",
         );
         await appendFile(
-            join(sandboxRoot, "src/main.ts"),
+            join(sandboxContext.root, "src/main.ts"),
             '\nimport "./main.scss";\n',
         );
         await appendSfcStyle("main { color: var(--imported-from-main-scss); }");
@@ -359,7 +208,9 @@ describe("with a CSS variable imported from Sass and used in a Vue SFC", () => {
         async () => {
             expect.assertions(3);
             expect(
-                await page.waitForSelector("button", { timeout: pageTimeout }),
+                await sandboxContext.page.waitForSelector("button", {
+                    timeout: pageTimeout,
+                }),
             ).not.toBeNull();
             expect(await overlayHidden()).toBe(true);
             await expect(buildSandbox()).resolves.toBeDefined();
@@ -383,7 +234,7 @@ describe("with an undefined CSS variable declared in a Vue SFC style block that 
                 'CSS variable "--undefined-in-sfc"',
             );
 
-            const file = join(sandboxRoot, "src/app.vue");
+            const file = join(sandboxContext.root, "src/app.vue");
             const content = await readFile(file, "utf8");
             await writeFile(
                 file,
@@ -410,7 +261,9 @@ describe("with a CSS variable declared in an inline HTML style", () => {
         async () => {
             expect.assertions(3);
             expect(
-                await page.waitForSelector("button", { timeout: pageTimeout }),
+                await sandboxContext.page.waitForSelector("button", {
+                    timeout: pageTimeout,
+                }),
             ).not.toBeNull();
             expect(await overlayHidden()).toBe(true);
             await expect(buildSandbox()).resolves.toBeDefined();
