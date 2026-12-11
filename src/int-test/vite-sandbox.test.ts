@@ -202,6 +202,9 @@ describe("with an undefined CSS variable", () => {
             const message = await overlayMessage();
             expect(message).toContain('CSS variable "--undefined-for-overlay"');
             expect(message).toContain("postcss-verify-variables:development");
+            await expect(buildSandbox()).rejects.toThrow(
+                'CSS variable "--undefined-for-overlay"',
+            );
         },
         setupTimeout,
     );
@@ -228,6 +231,9 @@ describe("with a custom error banner", () => {
         async () => {
             const message = await overlayMessage();
             expect(message).toContain(
+                'Custom variable error\nCSS variable "--undefined-for-overlay"',
+            );
+            await expect(buildSandbox()).rejects.toThrow(
                 'Custom variable error\nCSS variable "--undefined-for-overlay"',
             );
         },
