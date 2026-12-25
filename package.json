@@ -68,7 +68,7 @@
     "@forsakringskassan/eslint-config-vitest": "15.15.0",
     "@forsakringskassan/eslint-config-vue": "15.15.5",
     "@forsakringskassan/prettier-config": "3.7.20",
-    "@tsconfig/node22": "22.0.8",
+    "@tsconfig/node24": "24.0.0",
     "@types/node": "22.20.8",
     "@typescript/native": "npm:typescript@7.0.2",
     "npm-pkg-lint": "5.6.12",
